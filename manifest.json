@@ -1,0 +1,33 @@
+{
+  "manifest_version": 3,
+  "name": "SKU Restock Sync Monitor",
+  "version": "1.0.0",
+  "description": "监控指定商品库存，并在多设备间同步数据",
+  "permissions": [
+    "alarms",
+    "notifications",
+    "scripting",
+    "storage"
+  ],
+  "host_permissions": [
+    "https://www.zara.com/*",
+    "<all_urls>"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_popup": "popup.html"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.zara.com/jp/ja/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}

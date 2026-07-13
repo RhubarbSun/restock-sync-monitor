@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SKU Restock Sync Monitor</title>
+  <style>
+    body {
+      margin: 0;
+      width: 360px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #f7f7f7;
+      color: #111;
+    }
+
+    .app {
+      padding: 16px;
+    }
+
+    h1 {
+      margin: 0 0 12px;
+      font-size: 18px;
+    }
+
+    .hint {
+      margin: 0 0 16px;
+      font-size: 12px;
+      color: #666;
+      line-height: 1.5;
+    }
+
+    .status-card {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-bottom: 16px;
+      padding: 12px 14px;
+      background: #fff;
+      border-radius: 14px;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08);
+    }
+
+    .status-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 12px;
+    }
+
+    .status-label {
+      color: #666;
+    }
+
+    .status-value {
+      text-align: right;
+      font-weight: 700;
+      word-break: break-word;
+    }
+
+    .status-text {
+      margin: 0;
+      font-size: 12px;
+      color: #666;
+      line-height: 1.5;
+    }
+
+    .status-link {
+      color: #111;
+      text-decoration: underline;
+      word-break: break-all;
+    }
+
+    .status-links {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 2px;
+    }
+
+    .status-link-item {
+      padding: 10px;
+      border-radius: 12px;
+      background: #f7f7f7;
+    }
+
+    .status-link-head {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+      font-size: 11px;
+      color: #666;
+    }
+
+    .status-link-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .status-link-button {
+      background: #ececec;
+      color: #111;
+      padding: 7px 10px;
+      font-size: 11px;
+    }
+
+    .status-actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    .status-button {
+      flex: 1;
+      background: #111;
+      color: #fff;
+    }
+
+    .debug-section {
+      display: none;
+      margin-bottom: 16px;
+      padding: 12px 14px;
+      background: #fff;
+      border-radius: 14px;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08);
+    }
+
+    .debug-section.visible {
+      display: block;
+    }
+
+    .debug-title {
+      margin: 0 0 6px;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .debug-text {
+      margin: 0 0 10px;
+      font-size: 11px;
+      color: #666;
+      line-height: 1.5;
+    }
+
+    .switch-button {
+      background: #ececec;
+      color: #111;
+    }
+
+    .switch-button.on {
+      background: #111;
+      color: #fff;
+    }
+
+    .list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .section {
+      margin-top: 16px;
+      background: #fff;
+      border-radius: 16px;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08);
+      overflow: hidden;
+    }
+
+    .section-toggle {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 16px;
+      background: #fff;
+      color: #111;
+      border: none;
+      border-radius: 0;
+      text-align: left;
+    }
+
+    .section-toggle-text {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .section-title {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .section-subtitle {
+      font-size: 11px;
+      color: #666;
+      line-height: 1.4;
+    }
+
+    .section-arrow {
+      flex-shrink: 0;
+      font-size: 14px;
+      color: #666;
+      transition: transform 0.18s ease;
+    }
+
+    .section.collapsed .section-arrow {
+      transform: rotate(-90deg);
+    }
+
+    .section-content {
+      padding: 0 16px 16px;
+    }
+
+    .section.collapsed .section-content {
+      display: none;
+    }
+
+    .card {
+      background: #fff;
+      border-radius: 14px;
+      padding: 14px;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08);
+    }
+
+    .card-title {
+      margin: 0 0 8px;
+      font-size: 14px;
+      font-weight: 700;
+      line-height: 1.4;
+    }
+
+    .meta {
+      margin: 4px 0;
+      font-size: 12px;
+      color: #444;
+      line-height: 1.5;
+      word-break: break-word;
+    }
+
+    .actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    button {
+      border: none;
+      border-radius: 999px;
+      padding: 9px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .open {
+      background: #111;
+      color: #fff;
+      flex: 1;
+    }
+
+    .remove {
+      background: #ececec;
+      color: #111;
+    }
+
+    .empty {
+      padding: 24px 12px;
+      text-align: center;
+      font-size: 13px;
+      color: #666;
+      background: #fff;
+      border-radius: 14px;
+    }
+
+    .error {
+      margin-bottom: 12px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: #fff0f0;
+      color: #b42318;
+      font-size: 12px;
+      line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <h1 id="app-title">库存同步监控</h1>
+    <p class="hint">支持多设备同步当前关注商品，并查看过去已经检测到的上架历史。</p>
+    <div class="status-card">
+      <div class="status-row">
+        <span class="status-label">监控状态</span>
+        <span id="status-summary" class="status-value">读取中...</span>
+      </div>
+      <div class="status-row">
+        <span class="status-label">下次检查</span>
+        <span id="next-check-at" class="status-value">-</span>
+      </div>
+      <div class="status-row">
+        <span class="status-label">最后检查</span>
+        <span id="last-check-at" class="status-value">-</span>
+      </div>
+      <div class="status-row">
+        <span class="status-label">最近结果</span>
+        <span id="last-result" class="status-value">-</span>
+      </div>
+      <div class="status-row">
+        <span class="status-label">检查链接</span>
+        <span class="status-value">最近 10 条</span>
+      </div>
+      <div id="availability-links" class="status-links">
+        <div class="status-link-item">-</div>
+      </div>
+      <p id="status-message" class="status-text">正在读取后台状态...</p>
+      <div class="status-actions">
+        <button id="run-check-now" class="status-button" type="button">立即检测</button>
+      </div>
+    </div>
+    <div id="debug-section" class="debug-section">
+      <p class="debug-title">Debug</p>
+      <p id="test-mode-text" class="debug-text">通知テスト用のモードです。</p>
+      <button id="test-mode-toggle" class="switch-button" type="button">OFF</button>
+    </div>
+    <div id="error"></div>
+    <section id="history-section" class="section">
+      <button id="history-section-toggle" class="section-toggle" type="button" aria-expanded="true">
+        <span class="section-toggle-text">
+          <span id="history-section-title" class="section-title">已上架历史</span>
+          <span id="history-section-subtitle" class="section-subtitle">点击收起</span>
+        </span>
+        <span class="section-arrow">▾</span>
+      </button>
+      <div class="section-content">
+        <div id="history-list" class="list"></div>
+      </div>
+    </section>
+    <section id="monitored-section" class="section collapsed">
+      <button id="monitored-section-toggle" class="section-toggle" type="button" aria-expanded="false">
+        <span class="section-toggle-text">
+          <span id="monitored-section-title" class="section-title">当前关注列表</span>
+          <span id="monitored-section-subtitle" class="section-subtitle">点击展开</span>
+        </span>
+        <span class="section-arrow">▾</span>
+      </button>
+      <div class="section-content">
+        <div id="list" class="list"></div>
+      </div>
+    </section>
+  </div>
+  <script src="popup.js"></script>
+</body>
+</html>
