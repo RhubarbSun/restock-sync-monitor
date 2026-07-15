@@ -1,0 +1,11 @@
+{
+  "name": "restock-sync-monitor",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "jsdom": "^24.1.1"
+  }
+}

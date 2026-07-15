@@ -1,6 +1,9 @@
 const MONITOR_BUTTON_CLASS = "zara-monitor-button";
+const REMOVE_BUTTON_CLASS = "zara-monitor-remove-button";
 const MONITOR_ACTION_CLASS = "zara-monitor-action";
 const MONITORED_PRODUCTS_KEY = "monitoredProducts";
+const FALLBACK_SIZE_LIST_CLASS = "zara-monitor-fallback-size-list";
+const FALLBACK_SIZE_ITEM_CLASS = "zara-monitor-fallback-size-item";
 
 if (isProductPage()) {
     initializeMonitorButtons();
@@ -19,6 +22,7 @@ async function initializeMonitorButtons() {
 
     const renderButtons = () => {
         renderScheduled = false;
+        ensureFallbackSizeItems(sizeCatalog);
 
         for (const sizeItem of findSizeItems()) {
             const labelElement = sizeItem.querySelector("[data-qa-qualifier='size-selector-sizes-size-label']");
@@ -34,24 +38,28 @@ async function initializeMonitorButtons() {
             const monitorKey = makeMonitorKey({ productId, sku: sizeInfo.sku });
             let actionContainer = sizeItem.querySelector(`.${MONITOR_ACTION_CLASS}[data-monitor-key="${monitorKey}"]`);
             let button = actionContainer?.querySelector(`.${MONITOR_BUTTON_CLASS}`) || null;
+            let removeButton = actionContainer?.querySelector(`.${REMOVE_BUTTON_CLASS}`) || null;
 
             if (!shouldShowMonitorButton(sizeItem, sizeInfo)) {
                 actionContainer?.remove();
                 continue;
             }
 
-            if (!button) {
+            if (!button || !removeButton) {
                 actionContainer = document.createElement("div");
                 actionContainer.className = MONITOR_ACTION_CLASS;
                 actionContainer.dataset.monitorKey = monitorKey;
-                actionContainer.style.cssText = "margin-top:8px";
+                actionContainer.style.cssText = "display:flex;gap:8px;align-items:center;margin-top:8px";
 
                 button = createMonitorButton(sizeInfo, productId, monitorKey, () => monitoredKeys);
+                removeButton = createRemoveButton(monitorKey, () => monitoredKeys);
                 actionContainer.appendChild(button);
+                actionContainer.appendChild(removeButton);
                 sizeItem.appendChild(actionContainer);
             }
 
             updateButtonState(button, monitoredKeys.has(monitorKey));
+            updateRemoveButtonState(removeButton, monitoredKeys.has(monitorKey));
         }
     };
 
@@ -95,6 +103,72 @@ function isProductPage() {
 
 function findSizeItems() {
     return Array.from(document.querySelectorAll(".size-selector-sizes__size"));
+}
+
+function findNativeSizeItems() {
+    return findSizeItems().filter((item) => !item.classList.contains(FALLBACK_SIZE_ITEM_CLASS));
+}
+
+function ensureFallbackSizeItems(sizeCatalog) {
+    if (findNativeSizeItems().length > 0) {
+        removeFallbackSizeItems();
+        return;
+    }
+
+    const mountTarget = findFallbackMountTarget();
+    if (!mountTarget) {
+        return;
+    }
+
+    let fallbackList = mountTarget.querySelector(`.${FALLBACK_SIZE_LIST_CLASS}`);
+    if (!fallbackList) {
+        fallbackList = document.createElement("div");
+        fallbackList.className = `size-selector-sizes ${FALLBACK_SIZE_LIST_CLASS}`;
+        fallbackList.style.cssText = "display:flex;flex-direction:column;gap:8px;margin-top:12px";
+        mountTarget.appendChild(fallbackList);
+    }
+
+    const unavailableSizes = sizeCatalog.filter((size) => size.availability === "out_of_stock");
+    const sizeNames = new Set(unavailableSizes.map((size) => size.name));
+
+    for (const child of Array.from(fallbackList.children)) {
+        if (!sizeNames.has(child.dataset.sizeName)) {
+            child.remove();
+        }
+    }
+
+    for (const size of unavailableSizes) {
+        let sizeItem = fallbackList.querySelector(`.${FALLBACK_SIZE_ITEM_CLASS}[data-size-name="${escapeAttribute(size.name)}"]`);
+        if (!sizeItem) {
+            sizeItem = createFallbackSizeItem(size.name);
+            fallbackList.appendChild(sizeItem);
+        }
+    }
+}
+
+function removeFallbackSizeItems() {
+    document.querySelectorAll(`.${FALLBACK_SIZE_LIST_CLASS}`).forEach((node) => node.remove());
+}
+
+function findFallbackMountTarget() {
+    return document.querySelector(".product-detail-size-selector-std__wrapper")
+        || document.querySelector(".product-detail-info__size-selector")
+        || null;
+}
+
+function createFallbackSizeItem(sizeName) {
+    const sizeItem = document.createElement("div");
+    sizeItem.className = `size-selector-sizes__size size-selector-sizes-size--unavailable ${FALLBACK_SIZE_ITEM_CLASS}`;
+    sizeItem.dataset.sizeName = sizeName;
+    sizeItem.style.cssText = "display:flex;flex-direction:column;gap:8px;padding:8px 0;border-top:1px solid #e5e5e5";
+
+    const label = document.createElement("span");
+    label.setAttribute("data-qa-qualifier", "size-selector-sizes-size-label");
+    label.textContent = sizeName;
+    label.style.cssText = "font-size:13px;color:#111";
+
+    sizeItem.appendChild(label);
+    return sizeItem;
 }
 
 function shouldHandleMutation(mutation) {
@@ -318,10 +392,58 @@ function createMonitorButton(sizeInfo, productId, monitorKey, getMonitoredKeys) 
     return button;
 }
 
+function createRemoveButton(monitorKey, getMonitoredKeys) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = REMOVE_BUTTON_CLASS;
+    button.dataset.monitorKey = monitorKey;
+    button.style.cssText = [
+        "display:none",
+        "padding:8px 12px",
+        "border:1px solid #d0d0d0",
+        "border-radius:999px",
+        "background:#f5f5f5",
+        "color:#111",
+        "font-size:12px",
+        "font-weight:600",
+        "cursor:pointer",
+        "white-space:nowrap"
+    ].join(";");
+    button.textContent = "削除";
+
+    button.addEventListener("click", async (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+
+        if (!getMonitoredKeys().has(monitorKey)) {
+            return;
+        }
+
+        button.disabled = true;
+
+        try {
+            const response = await sendRuntimeMessage({ type: "remove-monitor-item", key: monitorKey });
+            if (!response?.ok) {
+                throw new Error(response?.error || "未知错误");
+            }
+        } catch (error) {
+            console.error("Restock Monitor: 删除监控商品失败", error);
+            button.disabled = false;
+        }
+    });
+
+    return button;
+}
+
 function updateButtonState(button, isMonitored) {
     button.disabled = isMonitored;
     button.textContent = isMonitored ? "監視中" : "監視に追加";
     button.style.opacity = isMonitored ? "0.6" : "1";
+}
+
+function updateRemoveButtonState(button, isMonitored) {
+    button.style.display = isMonitored ? "block" : "none";
+    button.disabled = false;
 }
 
 function getProductId() {
@@ -361,6 +483,10 @@ function isSameSizeLabel(left, right) {
 
 function makeMonitorKey(item) {
     return `${item.productId}:${item.sku}`;
+}
+
+function escapeAttribute(value) {
+    return String(value).replace(/"/g, "\\\"");
 }
 
 async function loadMonitoredKeys() {
